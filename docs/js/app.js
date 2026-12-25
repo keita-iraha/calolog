@@ -5,9 +5,9 @@ import {
   loadSettings,
   normalizeTargetKcal,
   saveSettings
-} from './storage.js?v=1.2.0';
-import { compressImageFile, formatByteSize } from './image.js?v=1.2.0';
-import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js?v=1.2.0';
+} from './storage.js?v=1.2.1';
+import { compressImageFile, formatByteSize } from './image.js?v=1.2.1';
+import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js?v=1.2.1';
 import {
   escapeHtml,
   formatYearMonthLabel,
@@ -19,7 +19,7 @@ import {
   setLoading,
   shiftYearMonth,
   showToast
-} from './ui.js?v=1.2.0';
+} from './ui.js?v=1.2.1';
 
 const TAB_LABELS = {
   record: '記録',

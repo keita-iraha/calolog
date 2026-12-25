@@ -588,7 +588,10 @@ export function renderMonthlyChart(container, rawMonthlyData, options = {}) {
       const barH = hasData ? Math.max(3, (item.total_kcal / yMax) * plotH) : 2;
       const barY = (padT + plotH - barH).toFixed(2);
       const isSelected = item.day === selectedDay;
-      const showLabel = item.day === 1 || item.day % 5 === 0 || (item.day === daysInMonth && daysInMonth - 25 >= 4);
+      const showLabel =
+        item.day === 1 ||
+        (item.day % 5 === 0 && daysInMonth - item.day >= 3) ||
+        item.day === daysInMonth;
 
       const classes = [
         'bar-group',
