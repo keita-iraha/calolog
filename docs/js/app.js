@@ -6,19 +6,24 @@ import {
   saveSettings
 } from './storage.js';
 import { compressImageFile, formatByteSize } from './image.js';
-import { getMealHistory, pingGas, postAnalyzeAndSave } from './api.js';
+import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js';
 import {
   escapeHtml,
+  formatYearMonthLabel,
+  getCurrentYearMonth,
   getDefaultMealType,
   renderHistoryList,
+  renderMonthlyChart,
   renderResultCard,
   setLoading,
+  shiftYearMonth,
   showToast
 } from './ui.js';
 
 const TAB_LABELS = {
   record: '記録',
   history: '履歴',
+  chart: 'グラフ',
   settings: '設定'
 };
 
@@ -28,7 +33,9 @@ const state = {
   mealType: getDefaultMealType(),
   compressedImage: null,
   isSubmitting: false,
-  historyLoaded: false
+  historyLoaded: false,
+  chartMonth: getCurrentYearMonth(),
+  chartCache: {}
 };
 
 /* ============================================================================
@@ -39,10 +46,12 @@ function init() {
   bindNavigation();
   bindRecordEvents();
   bindHistoryEvents();
+  bindChartEvents();
   bindSettingsEvents();
   syncSettingsToForm();
   selectMealType(state.mealType);
   updateConfigUI();
+  updateChartMonthHeader();
 
   // 未設定時は初回に「設定」タブへ誘導
   if (!isConfigured(state.settings)) {
@@ -107,6 +116,9 @@ function switchTab(tabName) {
 
   if (tabName === 'history' && !state.historyLoaded) {
     loadHistory();
+  }
+  if (tabName === 'chart') {
+    loadMonthlyChart();
   }
 }
 
@@ -244,10 +256,11 @@ async function handleAnalyzeAndSave() {
       note
     });
 
-    // 保存成功後は二重送信防止のため選択画像をクリアし、履歴キャッシュを無効化
+    // 保存成功後は二重送信防止のため選択画像をクリアし、履歴・グラフキャッシュを無効化
     clearSelectedPhoto();
     document.getElementById('input-note').value = '';
     state.historyLoaded = false;
+    state.chartCache = {};
 
     renderResultCard(savedMeal);
     showToast('解析結果を記録しました！', 'success');
@@ -315,6 +328,94 @@ async function loadHistory() {
 }
 
 /* ============================================================================
+ * グラフ画面（月間・日別縦棒グラフ）
+ * ============================================================================ */
+
+function bindChartEvents() {
+  document.getElementById('btn-chart-prev').addEventListener('click', () => {
+    state.chartMonth = shiftYearMonth(state.chartMonth, -1);
+    updateChartMonthHeader();
+    loadMonthlyChart();
+  });
+
+  document.getElementById('btn-chart-next').addEventListener('click', () => {
+    const current = getCurrentYearMonth();
+    const nextMonth = shiftYearMonth(state.chartMonth, 1);
+    if (nextMonth > current) {
+      return;
+    }
+    state.chartMonth = nextMonth;
+    updateChartMonthHeader();
+    loadMonthlyChart();
+  });
+
+  document.getElementById('btn-refresh-chart').addEventListener('click', () => {
+    delete state.chartCache[state.chartMonth];
+    loadMonthlyChart(true);
+  });
+}
+
+function updateChartMonthHeader() {
+  document.getElementById('chart-month-label').textContent = formatYearMonthLabel(state.chartMonth);
+  const current = getCurrentYearMonth();
+  document.getElementById('btn-chart-next').disabled = state.chartMonth >= current;
+}
+
+async function loadMonthlyChart(forceReload = false) {
+  const container = document.getElementById('chart-container');
+  updateChartMonthHeader();
+
+  if (!isConfigured(state.settings)) {
+    container.innerHTML = `
+      <div class="card empty-state">
+        <p>GAS URL・パスコードが未設定のためグラフを表示できません。</p>
+        <button type="button" id="btn-chart-go-settings" class="btn btn-primary">設定画面へ</button>
+      </div>
+    `;
+    document.getElementById('btn-chart-go-settings')?.addEventListener('click', () => {
+      switchTab('settings');
+    });
+    return;
+  }
+
+  const targetMonth = state.chartMonth;
+  if (!forceReload && state.chartCache[targetMonth]) {
+    renderMonthlyChart(container, state.chartCache[targetMonth]);
+    return;
+  }
+
+  container.innerHTML = '<div class="card empty-state"><p>月間データを読み込んでいます...</p></div>';
+
+  try {
+    const data = await getMonthlySummary({
+      gasUrl: state.settings.gasUrl,
+      token: state.settings.accessToken,
+      month: targetMonth
+    });
+    state.chartCache[targetMonth] = data;
+    // 月切替中に古いレスポンスが返った場合は上書きしない
+    if (state.chartMonth === targetMonth) {
+      renderMonthlyChart(container, data);
+    }
+  } catch (err) {
+    const hint = (err && err.code === 'INVALID_REQUEST')
+      ? '<p class="toolbar-sub">※GAS の Code.gs を最新版へ更新し、「新バージョン」で再デプロイすると表示できます。</p>'
+      : '';
+    container.innerHTML = `
+      <div class="card empty-state">
+        <p>${escapeHtml(err.message || '月間データの取得に失敗しました。')}</p>
+        ${hint}
+        <button type="button" id="btn-retry-chart" class="btn btn-secondary">再読み込み</button>
+      </div>
+    `;
+    document.getElementById('btn-retry-chart')?.addEventListener('click', () => {
+      loadMonthlyChart(true);
+    });
+    showToast(err.message || '月間データの取得に失敗しました。', 'error');
+  }
+}
+
+/* ============================================================================
  * 設定画面
  * ============================================================================ */
 
@@ -346,6 +447,7 @@ function bindSettingsEvents() {
     state.settings = { gasUrl, accessToken };
     saveSettings(state.settings);
     state.historyLoaded = false;
+    state.chartCache = {};
     updateConfigUI();
     showToast('設定を保存しました。', 'success');
   });
@@ -368,6 +470,7 @@ function bindSettingsEvents() {
       state.settings = { gasUrl, accessToken };
       saveSettings(state.settings);
       state.historyLoaded = false;
+      state.chartCache = {};
       updateConfigUI();
 
       box.className = 'status-box success';
@@ -389,6 +492,7 @@ function bindSettingsEvents() {
     clearSettings();
     state.settings = loadSettings();
     state.historyLoaded = false;
+    state.chartCache = {};
     syncSettingsToForm();
     document.getElementById('connection-test-result').className = 'status-box hidden';
     updateConfigUI();

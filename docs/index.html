@@ -188,7 +188,27 @@
         <div id="history-container" class="history-container" aria-live="polite"></div>
       </section>
 
-      <!-- ③ 設定画面 -->
+      <!-- ③ グラフ画面（月間・日別縦棒グラフ） -->
+      <section id="view-chart" class="view" aria-label="月間カロリーグラフ">
+        <div class="card month-nav-card">
+          <div class="month-nav">
+            <button type="button" id="btn-chart-prev" class="btn btn-secondary btn-month-step" aria-label="前の月">
+              ◀
+            </button>
+            <h2 id="chart-month-label" class="month-nav-title">----年--月</h2>
+            <button type="button" id="btn-chart-next" class="btn btn-secondary btn-month-step" aria-label="次の月">
+              ▶
+            </button>
+          </div>
+          <button type="button" id="btn-refresh-chart" class="btn btn-secondary btn-sm">
+            更新
+          </button>
+        </div>
+
+        <div id="chart-container" class="chart-container" aria-live="polite"></div>
+      </section>
+
+      <!-- ④ 設定画面 -->
       <section id="view-settings" class="view" aria-label="アプリ設定">
         <form id="settings-form" class="card" novalidate>
           <h2 class="section-title">GAS 接続設定</h2>
@@ -248,7 +268,7 @@
             <li>画面下部の共有ボタン（四角に上向き矢印）をタップします。</li>
             <li>「ホーム画面に追加」を選択して「追加」をタップします。</li>
           </ol>
-          <p class="version-text">カロログ v1.0.0</p>
+          <p class="version-text">カロログ v1.1.0</p>
         </div>
       </section>
     </main>
@@ -270,6 +290,15 @@
           <line x1="3" y1="10" x2="21" y2="10"/>
         </svg>
         <span>履歴</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="chart">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+          <line x1="2" y1="20" x2="22" y2="20"/>
+        </svg>
+        <span>グラフ</span>
       </button>
       <button type="button" class="nav-item" data-tab="settings">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

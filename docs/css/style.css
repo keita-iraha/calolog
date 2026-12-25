@@ -720,6 +720,253 @@ body {
   margin: 0 0 12px;
 }
 
+/* グラフ画面（月間・日別縦棒グラフ） */
+.month-nav-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-month-step {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+
+.month-nav-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  min-width: 104px;
+  text-align: center;
+}
+
+.chart-container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chart-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.chart-stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 8px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.chart-stat-label {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.chart-stat-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.chart-stat-value.accent {
+  color: var(--primary-dark);
+}
+
+.chart-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.legend-dot.bar { background: var(--primary); }
+.legend-dot.avg { background: var(--color-f); }
+
+.chart-svg-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.calorie-bar-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bar-group {
+  cursor: pointer;
+}
+
+.bar-group:focus {
+  outline: none;
+}
+
+.bar-rect {
+  fill: var(--primary);
+  transition: fill 0.12s ease, opacity 0.12s ease;
+}
+
+.bar-group.empty .bar-rect {
+  fill: #e2e8f0;
+}
+
+.bar-group.selected .bar-rect {
+  fill: var(--primary-dark);
+}
+
+.bar-group.selected .bar-highlight-bg {
+  fill: rgba(16, 185, 129, 0.12);
+}
+
+.bar-highlight-bg {
+  fill: transparent;
+}
+
+.chart-tap-hint {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.selected-day-card {
+  border-color: #a7f3d0;
+  background: linear-gradient(180deg, #f0fdf9 0%, #ffffff 74px);
+}
+
+.selected-day-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.selected-day-date {
+  font-weight: 800;
+  font-size: 0.98rem;
+}
+
+.selected-day-count {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.selected-day-kcal {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--primary-dark);
+  margin-bottom: 8px;
+  line-height: 1.1;
+}
+
+.selected-day-kcal span {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.monthly-day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.monthly-day-btn {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.monthly-day-btn.selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.monthly-day-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.monthly-day-date {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.monthly-day-pfc {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.monthly-day-right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.monthly-day-kcal {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--primary-dark);
+}
+
+.monthly-day-meals {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 /* 設定画面 */
 .help-text {
   margin: 0 0 12px;
@@ -790,7 +1037,7 @@ body {
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding-bottom: max(6px, env(safe-area-inset-bottom));
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);

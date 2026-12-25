@@ -318,6 +318,370 @@ export function renderHistoryList(container, meals) {
   });
 }
 
+/* ============================================================================
+ * 月間・日別 縦棒グラフ（純粋計算 + SVG描画）
+ * ============================================================================ */
+
+/**
+ * 指定日時の年月を yyyy-MM 形式で返す
+ * @param {Date} [now]
+ * @returns {string}
+ */
+export function getCurrentYearMonth(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+/**
+ * yyyy-MM を deltaMonths ヶ月前後にずらす
+ * @param {string} yearMonth
+ * @param {number} deltaMonths
+ * @returns {string}
+ */
+export function shiftYearMonth(yearMonth, deltaMonths) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || ''));
+  if (!match) {
+    return getCurrentYearMonth();
+  }
+  const date = new Date(Number(match[1]), Number(match[2]) - 1 + deltaMonths, 1);
+  return getCurrentYearMonth(date);
+}
+
+/**
+ * yyyy-MM を「2026年12月」表記へ整形する
+ * @param {string} yearMonth
+ * @returns {string}
+ */
+export function formatYearMonthLabel(yearMonth) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || ''));
+  if (!match) {
+    return String(yearMonth || '');
+  }
+  return `${Number(match[1])}年${Number(match[2])}月`;
+}
+
+/**
+ * 指定年月（yyyy-MM）の日数（28〜31）を返す
+ * @param {string} yearMonth
+ * @returns {number}
+ */
+export function getDaysInMonth(yearMonth) {
+  const match = /^(\d{4})-(\d{2})$/.exec(String(yearMonth || ''));
+  if (!match) {
+    return 31;
+  }
+  return new Date(Number(match[1]), Number(match[2]), 0).getDate();
+}
+
+/**
+ * 縦棒グラフのY軸上限値を見やすい 500 kcal 刻みで算出する（最小 2000 kcal）
+ * @param {number} maxKcal
+ * @returns {number}
+ */
+export function computeNiceMaxKcal(maxKcal) {
+  const val = Math.max(0, Number(maxKcal) || 0);
+  if (val <= 2000) {
+    return 2000;
+  }
+  return Math.ceil(val / 500) * 500;
+}
+
+/**
+ * 月間の日別データ（1日〜末日すべて）とサマリーを構築する
+ * @param {string} yearMonth
+ * @param {Array<Object>} rawDays
+ * @returns {{
+ *   month: string,
+ *   daysInMonth: number,
+ *   days: Array<Object>,
+ *   summary: { total_kcal: number, logged_days: number, avg_kcal: number, max_kcal: number }
+ * }}
+ */
+export function buildMonthChartData(yearMonth, rawDays = []) {
+  const daysInMonth = getDaysInMonth(yearMonth);
+  const byDay = new Map();
+
+  for (const d of rawDays || []) {
+    const dayNum = Number(d.day) || parseInt(String(d.date || '').slice(8, 10), 10);
+    if (dayNum >= 1 && dayNum <= daysInMonth) {
+      byDay.set(dayNum, d);
+    }
+  }
+
+  const days = [];
+  let totalKcal = 0;
+  let loggedDays = 0;
+  let maxKcal = 0;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = `${yearMonth}-${String(day).padStart(2, '0')}`;
+    const src = byDay.get(day);
+    const kcal = src ? Math.round(Number(src.total_kcal) || 0) : 0;
+    const mealCount = src ? Math.max(0, Math.round(Number(src.meal_count) || 0)) : 0;
+
+    if (mealCount > 0 || kcal > 0) {
+      loggedDays += 1;
+      totalKcal += kcal;
+      if (kcal > maxKcal) {
+        maxKcal = kcal;
+      }
+    }
+
+    days.push({
+      day,
+      date,
+      total_kcal: kcal,
+      protein_g: src ? Number(src.protein_g) || 0 : 0,
+      fat_g: src ? Number(src.fat_g) || 0 : 0,
+      carbs_g: src ? Number(src.carbs_g) || 0 : 0,
+      meal_count: mealCount
+    });
+  }
+
+  return {
+    month: yearMonth,
+    daysInMonth,
+    days,
+    summary: {
+      total_kcal: totalKcal,
+      logged_days: loggedDays,
+      avg_kcal: loggedDays > 0 ? Math.round(totalKcal / loggedDays) : 0,
+      max_kcal: maxKcal
+    }
+  };
+}
+
+/**
+ * 選択日の詳細カードHTMLを生成する
+ * @param {Object} dayItem
+ * @returns {string}
+ */
+function buildSelectedDayDetailHtml(dayItem) {
+  const dateLabel = formatDateHeader(dayItem.date);
+  const hasRecord = dayItem.meal_count > 0 || dayItem.total_kcal > 0;
+
+  if (!hasRecord) {
+    return `
+      <div class="selected-day-top">
+        <span class="selected-day-date">${escapeHtml(dateLabel)}</span>
+        <span class="selected-day-count">記録なし</span>
+      </div>
+      <div class="selected-day-kcal">0<span>kcal</span></div>
+      <p class="toolbar-sub">この日の食事記録はありません。</p>
+    `;
+  }
+
+  const ratios = calculatePfcRatios(dayItem.protein_g, dayItem.fat_g, dayItem.carbs_g);
+  return `
+    <div class="selected-day-top">
+      <span class="selected-day-date">${escapeHtml(dateLabel)}</span>
+      <span class="selected-day-count">${dayItem.meal_count}食</span>
+    </div>
+    <div class="selected-day-kcal">${dayItem.total_kcal.toLocaleString()}<span>kcal</span></div>
+    <div class="pfc-grid">
+      <div class="pfc-pill pfc-p">
+        <span class="pfc-label">タンパク質 (P)</span>
+        <strong class="pfc-num">${formatDecimal(dayItem.protein_g)} g</strong>
+      </div>
+      <div class="pfc-pill pfc-f">
+        <span class="pfc-label">脂質 (F)</span>
+        <strong class="pfc-num">${formatDecimal(dayItem.fat_g)} g</strong>
+      </div>
+      <div class="pfc-pill pfc-c">
+        <span class="pfc-label">炭水化物 (C)</span>
+        <strong class="pfc-num">${formatDecimal(dayItem.carbs_g)} g</strong>
+      </div>
+    </div>
+    <div class="pfc-bar" aria-label="PFCエネルギー比率">
+      <div class="pfc-bar-seg pfc-bar-p" style="width: ${ratios.p}%"></div>
+      <div class="pfc-bar-seg pfc-bar-f" style="width: ${ratios.f}%"></div>
+      <div class="pfc-bar-seg pfc-bar-c" style="width: ${ratios.c}%"></div>
+    </div>
+    <div class="pfc-ratio-caption">PFC比率 P:${ratios.p}% / F:${ratios.f}% / C:${ratios.c}%</div>
+  `;
+}
+
+/**
+ * 月間・日別 縦棒グラフ（SVG）＋サマリー＋選択日詳細＋日別リストを描画する
+ * @param {HTMLElement} container
+ * @param {{ month: string, days: Array<Object> }} rawMonthlyData
+ */
+export function renderMonthlyChart(container, rawMonthlyData) {
+  const chartData = buildMonthChartData(rawMonthlyData.month, rawMonthlyData.days);
+  const { days, daysInMonth, summary } = chartData;
+  const yMax = computeNiceMaxKcal(summary.max_kcal);
+
+  // 初期選択日: 記録がある直近の日（記録が1件もなければ1日）
+  const loggedDaysList = days.filter((d) => d.meal_count > 0 || d.total_kcal > 0);
+  let selectedDay = loggedDaysList.length > 0
+    ? loggedDaysList[loggedDaysList.length - 1].day
+    : 1;
+
+  // SVG レイアウト定数
+  const svgW = 360;
+  const svgH = 224;
+  const padL = 40;
+  const padR = 8;
+  const padT = 16;
+  const padB = 28;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
+  const colW = plotW / daysInMonth;
+  const barW = Math.max(4, Math.min(8, colW * 0.66));
+
+  // Y軸グリッド線（4分割）
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  const gridHtml = yTicks
+    .map((ratio) => {
+      const val = Math.round(yMax * ratio);
+      const y = (padT + plotH * (1 - ratio)).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="${ratio === 0 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" ${ratio > 0 ? 'stroke-dasharray="3 3"' : ''}/>
+        <text x="${padL - 5}" y="${Number(y) + 3}" text-anchor="end" font-size="9" fill="#64748b">${val.toLocaleString()}</text>
+      `;
+    })
+    .join('');
+
+  // 平均カロリーの破線ガイド
+  const avgLineHtml = summary.avg_kcal > 0
+    ? (() => {
+        const avgY = (padT + plotH * (1 - Math.min(1, summary.avg_kcal / yMax))).toFixed(1);
+        return `
+          <line x1="${padL}" y1="${avgY}" x2="${svgW - padR}" y2="${avgY}" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
+        `;
+      })()
+    : '';
+
+  // 日別の縦棒
+  const barsHtml = days
+    .map((item, idx) => {
+      const colX = padL + idx * colW;
+      const barX = (colX + (colW - barW) / 2).toFixed(2);
+      const hasData = item.total_kcal > 0;
+      const barH = hasData ? Math.max(3, (item.total_kcal / yMax) * plotH) : 2;
+      const barY = (padT + plotH - barH).toFixed(2);
+      const isSelected = item.day === selectedDay;
+      const showLabel = item.day === 1 || item.day % 5 === 0 || (item.day === daysInMonth && daysInMonth - 25 >= 4);
+
+      return `
+        <g class="bar-group ${hasData ? '' : 'empty'} ${isSelected ? 'selected' : ''}"
+           data-day="${item.day}"
+           role="button"
+           tabindex="0"
+           aria-label="${item.day}日 ${item.total_kcal} kcal">
+          <rect class="bar-highlight-bg" x="${colX.toFixed(2)}" y="${padT}" width="${colW.toFixed(2)}" height="${plotH}" rx="2"/>
+          <rect class="bar-rect" x="${barX}" y="${barY}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="2"/>
+          ${showLabel ? `<text x="${(colX + colW / 2).toFixed(2)}" y="${svgH - 9}" text-anchor="middle" font-size="9" fill="#64748b">${item.day}</text>` : ''}
+        </g>
+      `;
+    })
+    .join('');
+
+  // 記録がある日のリスト（新しい日付が上）
+  const listHtml = loggedDaysList.length > 0
+    ? loggedDaysList
+        .slice()
+        .reverse()
+        .map((item) => `
+          <li>
+            <button type="button" class="monthly-day-btn ${item.day === selectedDay ? 'selected' : ''}" data-day="${item.day}">
+              <div class="monthly-day-left">
+                <span class="monthly-day-date">${escapeHtml(formatDateHeader(item.date))}</span>
+                <span class="monthly-day-pfc">P ${formatDecimal(item.protein_g)}g / F ${formatDecimal(item.fat_g)}g / C ${formatDecimal(item.carbs_g)}g</span>
+              </div>
+              <div class="monthly-day-right">
+                <span class="monthly-day-kcal">${item.total_kcal.toLocaleString()} kcal</span>
+                <span class="monthly-day-meals">${item.meal_count}食</span>
+              </div>
+            </button>
+          </li>
+        `)
+        .join('')
+    : '<li class="empty-state"><p>この月の記録はまだありません。</p></li>';
+
+  container.innerHTML = `
+    <div class="chart-summary-grid">
+      <div class="chart-stat-card">
+        <span class="chart-stat-label">記録日平均</span>
+        <strong class="chart-stat-value accent">${summary.avg_kcal.toLocaleString()} kcal</strong>
+      </div>
+      <div class="chart-stat-card">
+        <span class="chart-stat-label">最大日</span>
+        <strong class="chart-stat-value">${summary.max_kcal.toLocaleString()} kcal</strong>
+      </div>
+      <div class="chart-stat-card">
+        <span class="chart-stat-label">記録日数</span>
+        <strong class="chart-stat-value">${summary.logged_days} / ${daysInMonth}日</strong>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chart-card-head">
+        <h3 class="section-title no-margin">日別カロリー推移 (kcal)</h3>
+        <div class="chart-legend">
+          <span><i class="legend-dot bar"></i>日計</span>
+          ${summary.avg_kcal > 0 ? '<span><i class="legend-dot avg"></i>平均</span>' : ''}
+        </div>
+      </div>
+      <div class="chart-svg-wrap">
+        <svg class="calorie-bar-svg" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${escapeHtml(formatYearMonthLabel(chartData.month))}の日別カロリー縦棒グラフ">
+          ${gridHtml}
+          ${barsHtml}
+          ${avgLineHtml}
+        </svg>
+      </div>
+      <p class="chart-tap-hint">棒をタップすると、その日のカロリー・PFC内訳を表示します</p>
+    </div>
+
+    <div id="chart-selected-day-card" class="card selected-day-card">
+      ${buildSelectedDayDetailHtml(days[selectedDay - 1])}
+    </div>
+
+    <div class="card">
+      <h3 class="section-title">この月の日別記録</h3>
+      <ul class="monthly-day-list">${listHtml}</ul>
+    </div>
+  `;
+
+  const selectDay = (dayNum) => {
+    const target = days[dayNum - 1];
+    if (!target) {
+      return;
+    }
+    selectedDay = dayNum;
+
+    container.querySelectorAll('.bar-group').forEach((g) => {
+      g.classList.toggle('selected', Number(g.dataset.day) === dayNum);
+    });
+    container.querySelectorAll('.monthly-day-btn').forEach((btn) => {
+      btn.classList.toggle('selected', Number(btn.dataset.day) === dayNum);
+    });
+
+    const detailCard = container.querySelector('#chart-selected-day-card');
+    if (detailCard) {
+      detailCard.innerHTML = buildSelectedDayDetailHtml(target);
+    }
+  };
+
+  container.querySelectorAll('.bar-group').forEach((g) => {
+    g.addEventListener('click', () => selectDay(Number(g.dataset.day)));
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectDay(Number(g.dataset.day));
+      }
+    });
+  });
+
+  container.querySelectorAll('.monthly-day-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectDay(Number(btn.dataset.day));
+      container.querySelector('#chart-selected-day-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+}
+
 /**
  * ローディングオーバーレイの表示切替
  * @param {boolean} visible

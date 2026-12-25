@@ -162,6 +162,28 @@ export async function getMealHistory(params, options = {}) {
 }
 
 /**
+ * 指定年月の日別カロリー集計を GET で取得する
+ * @param {{ gasUrl: string, token: string, month: string }} params
+ * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number }} [options]
+ * @returns {Promise<{ month: string, days: Array<Object>, summary: Object }>}
+ */
+export async function getMonthlySummary(params, options = {}) {
+  const url = new URL(params.gasUrl);
+  url.searchParams.set('action', 'monthly');
+  url.searchParams.set('token', params.token);
+  if (params.month) {
+    url.searchParams.set('month', params.month);
+  }
+
+  return requestJson(
+    url.toString(),
+    { method: 'GET' },
+    options.timeoutMs || GET_TIMEOUT_MS,
+    options.fetchImpl
+  );
+}
+
+/**
  * GAS 接続テスト（GET ?action=ping）を実行する
  * @param {{ gasUrl: string, token: string }} params
  * @param {{ fetchImpl?: typeof fetch, timeoutMs?: number }} [options]
