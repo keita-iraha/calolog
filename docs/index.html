@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>カロログ - 料理写真カロリー記録</title>
+  <meta name="description" content="料理の写真を撮るだけでAIがカロリーとPFCを推定し、GoogleスプレッドシートとGoogle Driveへ記録する個人用PWA">
+  <meta name="theme-color" content="#10b981">
+
+  <!-- PWA & iOS Safari スタンドアロン設定 -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="カロログ">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <img src="./icons/icon-192.png" alt="カロログ" class="brand-icon" width="28" height="28">
+          <h1 class="brand-title">カロログ</h1>
+        </div>
+        <span id="header-badge" class="header-badge" aria-live="polite">記録</span>
+      </div>
+      <div id="config-banner" class="config-banner hidden" role="alert">
+        <span>GAS URL・パスコードが未設定です。</span>
+        <button type="button" id="btn-banner-settings" class="banner-link">設定を開く</button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="app-main">
+      <!-- ① 記録画面 -->
+      <section id="view-record" class="view active" aria-label="食事を記録">
+        <div class="card">
+          <h2 class="section-title">1. 料理の写真</h2>
+
+          <!-- 非表示ファイル入力 -->
+          <input
+            type="file"
+            id="input-camera"
+            accept="image/*"
+            capture="environment"
+            class="sr-only"
+          >
+          <input
+            type="file"
+            id="input-library"
+            accept="image/*"
+            class="sr-only"
+          >
+
+          <!-- 未選択時の撮影・選択エリア -->
+          <div id="photo-picker" class="photo-picker">
+            <div class="picker-illustration" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </div>
+            <p class="picker-hint">料理が全体に入るように撮影すると推定精度が上がります</p>
+            <div class="picker-actions">
+              <button type="button" id="btn-take-photo" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+                カメラで撮影
+              </button>
+              <button type="button" id="btn-pick-library" class="btn btn-secondary">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+                写真を選ぶ
+              </button>
+            </div>
+          </div>
+
+          <!-- プレビュー表示エリア -->
+          <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+            <img id="photo-preview-img" class="photo-preview-img" alt="選択した料理の写真プレビュー">
+            <div class="photo-meta-row">
+              <span id="photo-meta-text" class="photo-meta-text"></span>
+              <button type="button" id="btn-clear-photo" class="btn-text-danger">写真を変更</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">2. 食事区分・補足メモ</h2>
+
+          <div class="meal-type-group" role="radiogroup" aria-label="食事区分">
+            <button type="button" class="meal-chip" data-meal-type="breakfast" aria-pressed="false">朝食</button>
+            <button type="button" class="meal-chip" data-meal-type="lunch" aria-pressed="false">昼食</button>
+            <button type="button" class="meal-chip" data-meal-type="dinner" aria-pressed="false">夕食</button>
+            <button type="button" class="meal-chip" data-meal-type="snack" aria-pressed="false">間食</button>
+          </div>
+
+          <label for="input-note" class="field-label">補足メモ（任意・AI推定に反映されます）</label>
+          <textarea
+            id="input-note"
+            class="text-input textarea-input"
+            rows="2"
+            maxlength="500"
+            placeholder="例：ごはん少なめ、ドレッシング別添え、油多め"
+          ></textarea>
+        </div>
+
+        <button type="button" id="btn-analyze-save" class="btn btn-primary btn-block btn-lg" disabled>
+          AIで解析して記録する
+        </button>
+
+        <!-- 解析結果カード -->
+        <section id="result-card" class="card result-card hidden" aria-live="polite">
+          <div class="result-header">
+            <span class="result-saved-badge">記録しました</span>
+            <span id="result-meta" class="result-meta"></span>
+          </div>
+          <h3 id="result-title" class="result-title"></h3>
+
+          <div class="kcal-hero">
+            <span id="result-kcal" class="kcal-value">0</span>
+            <span class="kcal-unit">kcal</span>
+          </div>
+
+          <!-- PFCサマリー -->
+          <div class="pfc-grid">
+            <div class="pfc-pill pfc-p">
+              <span class="pfc-label">タンパク質 (P)</span>
+              <strong id="result-protein" class="pfc-num">0.0 g</strong>
+            </div>
+            <div class="pfc-pill pfc-f">
+              <span class="pfc-label">脂質 (F)</span>
+              <strong id="result-fat" class="pfc-num">0.0 g</strong>
+            </div>
+            <div class="pfc-pill pfc-c">
+              <span class="pfc-label">炭水化物 (C)</span>
+              <strong id="result-carbs" class="pfc-num">0.0 g</strong>
+            </div>
+          </div>
+
+          <div class="pfc-bar-wrap">
+            <div class="pfc-bar" aria-label="PFCエネルギー比率">
+              <div id="result-bar-p" class="pfc-bar-seg pfc-bar-p" style="width: 33%"></div>
+              <div id="result-bar-f" class="pfc-bar-seg pfc-bar-f" style="width: 33%"></div>
+              <div id="result-bar-c" class="pfc-bar-seg pfc-bar-c" style="width: 34%"></div>
+            </div>
+            <div id="result-pfc-ratio" class="pfc-ratio-caption"></div>
+          </div>
+
+          <div id="result-note-box" class="result-note-box hidden"></div>
+
+          <h4 class="subsection-title">食材ごとの内訳</h4>
+          <ul id="result-items-list" class="items-list"></ul>
+
+          <div class="result-footer-actions">
+            <a id="result-drive-link" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
+              Driveで写真を見る
+            </a>
+            <button type="button" id="btn-record-next" class="btn btn-primary">
+              続けて記録する
+            </button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ② 履歴画面 -->
+      <section id="view-history" class="view" aria-label="記録履歴">
+        <div class="history-toolbar">
+          <div>
+            <h2 class="section-title no-margin">直近30件の記録</h2>
+            <p class="toolbar-sub">タップすると食材明細とDriveリンクを表示</p>
+          </div>
+          <button type="button" id="btn-refresh-history" class="btn btn-secondary btn-sm">
+            更新
+          </button>
+        </div>
+
+        <div id="history-container" class="history-container" aria-live="polite"></div>
+      </section>
+
+      <!-- ③ 設定画面 -->
+      <section id="view-settings" class="view" aria-label="アプリ設定">
+        <form id="settings-form" class="card" novalidate>
+          <h2 class="section-title">GAS 接続設定</h2>
+          <p class="help-text">
+            設定値はこの端末のブラウザ（<code>localStorage</code>）にのみ保存されます。Gemini APIキーはGAS側で管理されるため入力不要です。
+          </p>
+
+          <label for="input-gas-url" class="field-label">GAS WebアプリURL</label>
+          <input
+            type="url"
+            id="input-gas-url"
+            class="text-input"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          >
+
+          <label for="input-access-token" class="field-label">アクセスパスコード（ACCESS_TOKEN）</label>
+          <div class="password-row">
+            <input
+              type="password"
+              id="input-access-token"
+              class="text-input"
+              placeholder="GASに設定したパスコード"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            >
+            <button type="button" id="btn-toggle-token" class="btn btn-secondary btn-icon-toggle" aria-label="パスコードを表示">
+              表示
+            </button>
+          </div>
+
+          <div class="settings-actions">
+            <button type="submit" id="btn-save-settings" class="btn btn-primary btn-block">
+              設定を保存
+            </button>
+            <button type="button" id="btn-test-connection" class="btn btn-secondary btn-block">
+              接続テスト
+            </button>
+          </div>
+
+          <div id="connection-test-result" class="status-box hidden" role="status"></div>
+
+          <div class="danger-zone">
+            <button type="button" id="btn-clear-settings" class="btn-text-danger">
+              この端末の設定をクリア
+            </button>
+          </div>
+        </form>
+
+        <div class="card info-card">
+          <h2 class="section-title">iPhone ホーム画面への追加方法</h2>
+          <ol class="guide-list">
+            <li>Safari でこのページを開きます。</li>
+            <li>画面下部の共有ボタン（四角に上向き矢印）をタップします。</li>
+            <li>「ホーム画面に追加」を選択して「追加」をタップします。</li>
+          </ol>
+          <p class="version-text">カロログ v1.0.0</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 下部固定ナビゲーション -->
+    <nav class="bottom-nav" aria-label="メインナビゲーション">
+      <button type="button" class="nav-item active" data-tab="record" aria-current="page">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span>記録</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="history">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span>履歴</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ローディングオーバーレイ -->
+  <div id="loading-overlay" class="loading-overlay hidden" role="dialog" aria-modal="true" aria-label="処理中">
+    <div class="loading-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-message" class="loading-message">処理しています...</p>
+      <p class="loading-sub">画面を閉じずにお待ちください</p>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-container" class="toast-container" aria-live="assertive"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
