@@ -1,14 +1,14 @@
-const CACHE_NAME = 'calolog-shell-v5';
+const CACHE_NAME = 'calolog-shell-v6';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=1.2.1',
-  './js/app.js?v=1.2.1',
-  './js/api.js?v=1.2.1',
-  './js/image.js?v=1.2.1',
-  './js/storage.js?v=1.2.1',
-  './js/ui.js?v=1.2.1',
+  './css/style.css?v=1.2.2',
+  './js/app.js?v=1.2.2',
+  './js/api.js?v=1.2.2',
+  './js/image.js?v=1.2.2',
+  './js/storage.js?v=1.2.2',
+  './js/ui.js?v=1.2.2',
   './icons/apple-touch-icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png'

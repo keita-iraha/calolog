@@ -1,5 +1,6 @@
 export const POST_TIMEOUT_MS = 45000;
 export const GET_TIMEOUT_MS = 20000;
+export const DEFAULT_HISTORY_LIMIT = 100;
 
 export class ApiError extends Error {
   /**
@@ -151,7 +152,7 @@ export async function getMealHistory(params, options = {}) {
   const url = new URL(params.gasUrl);
   url.searchParams.set('action', 'history');
   url.searchParams.set('token', params.token);
-  url.searchParams.set('limit', String(params.limit || 30));
+  url.searchParams.set('limit', String(params.limit || DEFAULT_HISTORY_LIMIT));
 
   return requestJson(
     url.toString(),

@@ -5,9 +5,15 @@ import {
   loadSettings,
   normalizeTargetKcal,
   saveSettings
-} from './storage.js?v=1.2.1';
-import { compressImageFile, formatByteSize } from './image.js?v=1.2.1';
-import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js?v=1.2.1';
+} from './storage.js?v=1.2.2';
+import { compressImageFile, formatByteSize } from './image.js?v=1.2.2';
+import {
+  DEFAULT_HISTORY_LIMIT,
+  getMealHistory,
+  getMonthlySummary,
+  pingGas,
+  postAnalyzeAndSave
+} from './api.js?v=1.2.2';
 import {
   escapeHtml,
   formatYearMonthLabel,
@@ -19,7 +25,7 @@ import {
   setLoading,
   shiftYearMonth,
   showToast
-} from './ui.js?v=1.2.1';
+} from './ui.js?v=1.2.2';
 
 const TAB_LABELS = {
   record: '記録',
@@ -310,10 +316,10 @@ async function loadHistory() {
     const data = await getMealHistory({
       gasUrl: state.settings.gasUrl,
       token: state.settings.accessToken,
-      limit: 30
+      limit: DEFAULT_HISTORY_LIMIT
     });
     state.historyLoaded = true;
-    renderHistoryList(container, data.meals || []);
+    renderHistoryList(container, data.meals || [], DEFAULT_HISTORY_LIMIT);
   } catch (err) {
     container.innerHTML = `
       <div class="card empty-state">

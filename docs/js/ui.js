@@ -237,8 +237,9 @@ export function renderResultCard(meal) {
  * 履歴画面の日別グループ＆食事カード一覧を描画する
  * @param {HTMLElement} container
  * @param {Array<Object>} meals
+ * @param {number} [limit=100]
  */
-export function renderHistoryList(container, meals) {
+export function renderHistoryList(container, meals, limit = 100) {
   if (!meals || meals.length === 0) {
     container.innerHTML = `
       <div class="card empty-state">
@@ -301,8 +302,8 @@ export function renderHistoryList(container, meals) {
     })
     .join('');
 
-  const footnote = meals.length >= 30
-    ? '<p class="history-footnote">※直近30件のみ表示しています。最古の日付は一部食事が省略されている場合があります。</p>'
+  const footnote = meals.length >= limit
+    ? `<p class="history-footnote">※直近${limit}件のみ表示しています。最古の日付は一部食事が省略されている場合があります。</p>`
     : '';
 
   container.innerHTML = groupsHtml + footnote;
