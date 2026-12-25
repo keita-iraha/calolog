@@ -4,9 +4,9 @@ import {
   isValidGasUrl,
   loadSettings,
   saveSettings
-} from './storage.js';
-import { compressImageFile, formatByteSize } from './image.js';
-import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js';
+} from './storage.js?v=1.1.0';
+import { compressImageFile, formatByteSize } from './image.js?v=1.1.0';
+import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js?v=1.1.0';
 import {
   escapeHtml,
   formatYearMonthLabel,
@@ -18,7 +18,7 @@ import {
   setLoading,
   shiftYearMonth,
   showToast
-} from './ui.js';
+} from './ui.js?v=1.1.0';
 
 const TAB_LABELS = {
   record: '記録',

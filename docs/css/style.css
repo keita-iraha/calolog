@@ -1037,7 +1037,7 @@ body {
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding-bottom: max(6px, env(safe-area-inset-bottom));
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
@@ -1046,12 +1046,14 @@ body {
 .nav-item {
   border: none;
   background: transparent;
+  min-width: 0;
   min-height: 54px;
-  padding: 6px 4px;
+  padding: 6px 2px;
   color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   font-family: inherit;
+  white-space: nowrap;
   cursor: pointer;
   display: flex;
   flex-direction: column;

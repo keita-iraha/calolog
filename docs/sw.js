@@ -1,14 +1,14 @@
-const CACHE_NAME = 'calolog-shell-v2';
+const CACHE_NAME = 'calolog-shell-v3';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css',
-  './js/app.js',
-  './js/api.js',
-  './js/image.js',
-  './js/storage.js',
-  './js/ui.js',
+  './css/style.css?v=1.1.0',
+  './js/app.js?v=1.1.0',
+  './js/api.js?v=1.1.0',
+  './js/image.js?v=1.1.0',
+  './js/storage.js?v=1.1.0',
+  './js/ui.js?v=1.1.0',
   './icons/apple-touch-icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -46,9 +46,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 同一オリジンの静的アセットは Network First（オフライン時キャッシュ）
+  // 同一オリジンの静的アセットは Network First（HTTPキャッシュも回避して最新版を取得）
   event.respondWith(
-    fetch(request)
+    fetch(request, { cache: 'no-cache' })
       .then((networkResponse) => {
         if (networkResponse && networkResponse.ok) {
           const clone = networkResponse.clone();
