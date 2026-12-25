@@ -798,9 +798,11 @@ body {
 
 .chart-legend {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 10px;
-  font-size: 0.72rem;
+  gap: 8px;
+  font-size: 0.7rem;
   color: var(--text-muted);
 }
 
@@ -809,11 +811,13 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  margin-right: 4px;
+  margin-right: 3px;
   vertical-align: middle;
 }
 
 .legend-dot.bar { background: var(--primary); }
+.legend-dot.over { background: #f97316; }
+.legend-dot.target { background: #ef4444; }
 .legend-dot.avg { background: var(--color-f); }
 
 .chart-svg-wrap {
@@ -846,12 +850,49 @@ body {
   fill: #e2e8f0;
 }
 
+.bar-group.over .bar-rect {
+  fill: #f97316;
+}
+
 .bar-group.selected .bar-rect {
   fill: var(--primary-dark);
 }
 
+.bar-group.over.selected .bar-rect {
+  fill: #ea580c;
+}
+
 .bar-group.selected .bar-highlight-bg {
   fill: rgba(16, 185, 129, 0.12);
+}
+
+.bar-group.over.selected .bar-highlight-bg {
+  fill: rgba(249, 115, 22, 0.14);
+}
+
+.target-diff-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.target-diff-badge.under {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.target-diff-badge.over {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+.monthly-day-kcal.over {
+  color: #ea580c;
 }
 
 .bar-highlight-bg {

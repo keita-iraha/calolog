@@ -1,5 +1,20 @@
 const STORAGE_KEY_GAS_URL = 'calolog_gas_url';
 const STORAGE_KEY_ACCESS_TOKEN = 'calolog_access_token';
+const STORAGE_KEY_TARGET_KCAL = 'calolog_target_kcal';
+export const DEFAULT_TARGET_KCAL = 2000;
+
+/**
+ * 目標カロリー値を妥当な整数へ正規化する（不正値はデフォルト 2000）
+ * @param {*} raw
+ * @returns {number}
+ */
+export function normalizeTargetKcal(raw) {
+  const num = Math.round(Number(raw));
+  if (!Number.isFinite(num) || num < 500 || num > 10000) {
+    return DEFAULT_TARGET_KCAL;
+  }
+  return num;
+}
 
 /**
  * GAS WebアプリURLの前後空白を除去し妥当性をチェックする
@@ -31,21 +46,22 @@ export function isValidGasUrl(url) {
 /**
  * 設定を localStorage から読み込む
  * @param {Storage} [storage]
- * @returns {{ gasUrl: string, accessToken: string }}
+ * @returns {{ gasUrl: string, accessToken: string, targetKcal: number }}
  */
 export function loadSettings(storage = globalThis.localStorage) {
   if (!storage) {
-    return { gasUrl: '', accessToken: '' };
+    return { gasUrl: '', accessToken: '', targetKcal: DEFAULT_TARGET_KCAL };
   }
   return {
     gasUrl: normalizeGasUrl(storage.getItem(STORAGE_KEY_GAS_URL)),
-    accessToken: String(storage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '').trim()
+    accessToken: String(storage.getItem(STORAGE_KEY_ACCESS_TOKEN) || '').trim(),
+    targetKcal: normalizeTargetKcal(storage.getItem(STORAGE_KEY_TARGET_KCAL))
   };
 }
 
 /**
  * 設定を localStorage へ保存する
- * @param {{ gasUrl: string, accessToken: string }} settings
+ * @param {{ gasUrl: string, accessToken: string, targetKcal?: number }} settings
  * @param {Storage} [storage]
  */
 export function saveSettings(settings, storage = globalThis.localStorage) {
@@ -54,6 +70,7 @@ export function saveSettings(settings, storage = globalThis.localStorage) {
   }
   storage.setItem(STORAGE_KEY_GAS_URL, normalizeGasUrl(settings.gasUrl));
   storage.setItem(STORAGE_KEY_ACCESS_TOKEN, String(settings.accessToken || '').trim());
+  storage.setItem(STORAGE_KEY_TARGET_KCAL, String(normalizeTargetKcal(settings.targetKcal)));
 }
 
 /**
@@ -66,6 +83,7 @@ export function clearSettings(storage = globalThis.localStorage) {
   }
   storage.removeItem(STORAGE_KEY_GAS_URL);
   storage.removeItem(STORAGE_KEY_ACCESS_TOKEN);
+  storage.removeItem(STORAGE_KEY_TARGET_KCAL);
 }
 
 /**

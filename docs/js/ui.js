@@ -375,16 +375,17 @@ export function getDaysInMonth(yearMonth) {
 }
 
 /**
- * 縦棒グラフのY軸上限値を見やすい 500 kcal 刻みで算出する（最小 2000 kcal）
+ * 縦棒グラフのY軸上限値を見やすい 500 kcal 刻みで算出する
+ * 目標ライン（デフォルト2000kcal）の上に少し余白が取れるよう、最小 2500 kcal とする
  * @param {number} maxKcal
+ * @param {number} [targetKcal=2000]
  * @returns {number}
  */
-export function computeNiceMaxKcal(maxKcal) {
+export function computeNiceMaxKcal(maxKcal, targetKcal = 2000) {
   const val = Math.max(0, Number(maxKcal) || 0);
-  if (val <= 2000) {
-    return 2000;
-  }
-  return Math.ceil(val / 500) * 500;
+  const target = Math.max(500, Number(targetKcal) || 2000);
+  const ceiling = Math.max(val, target + 1);
+  return Math.max(2500, Math.ceil(ceiling / 500) * 500);
 }
 
 /**
@@ -455,9 +456,10 @@ export function buildMonthChartData(yearMonth, rawDays = []) {
 /**
  * 選択日の詳細カードHTMLを生成する
  * @param {Object} dayItem
+ * @param {number} targetKcal
  * @returns {string}
  */
-function buildSelectedDayDetailHtml(dayItem) {
+function buildSelectedDayDetailHtml(dayItem, targetKcal) {
   const dateLabel = formatDateHeader(dayItem.date);
   const hasRecord = dayItem.meal_count > 0 || dayItem.total_kcal > 0;
 
@@ -472,13 +474,19 @@ function buildSelectedDayDetailHtml(dayItem) {
     `;
   }
 
+  const diff = dayItem.total_kcal - targetKcal;
+  const isOver = diff > 0;
+  const diffBadge = isOver
+    ? `<span class="target-diff-badge over">目標 +${diff.toLocaleString()} kcal</span>`
+    : `<span class="target-diff-badge under">目標内（残り ${Math.abs(diff).toLocaleString()} kcal）</span>`;
+
   const ratios = calculatePfcRatios(dayItem.protein_g, dayItem.fat_g, dayItem.carbs_g);
   return `
     <div class="selected-day-top">
       <span class="selected-day-date">${escapeHtml(dateLabel)}</span>
       <span class="selected-day-count">${dayItem.meal_count}食</span>
     </div>
-    <div class="selected-day-kcal">${dayItem.total_kcal.toLocaleString()}<span>kcal</span></div>
+    <div class="selected-day-kcal">${dayItem.total_kcal.toLocaleString()}<span>kcal</span>${diffBadge}</div>
     <div class="pfc-grid">
       <div class="pfc-pill pfc-p">
         <span class="pfc-label">タンパク質 (P)</span>
@@ -506,11 +514,13 @@ function buildSelectedDayDetailHtml(dayItem) {
  * 月間・日別 縦棒グラフ（SVG）＋サマリー＋選択日詳細＋日別リストを描画する
  * @param {HTMLElement} container
  * @param {{ month: string, days: Array<Object> }} rawMonthlyData
+ * @param {{ targetKcal?: number }} [options]
  */
-export function renderMonthlyChart(container, rawMonthlyData) {
+export function renderMonthlyChart(container, rawMonthlyData, options = {}) {
+  const targetKcal = Math.max(500, Math.round(Number(options.targetKcal) || 2000));
   const chartData = buildMonthChartData(rawMonthlyData.month, rawMonthlyData.days);
   const { days, daysInMonth, summary } = chartData;
-  const yMax = computeNiceMaxKcal(summary.max_kcal);
+  const yMax = computeNiceMaxKcal(summary.max_kcal, targetKcal);
 
   // 初期選択日: 記録がある直近の日（記録が1件もなければ1日）
   const loggedDaysList = days.filter((d) => d.meal_count > 0 || d.total_kcal > 0);
@@ -520,56 +530,79 @@ export function renderMonthlyChart(container, rawMonthlyData) {
 
   // SVG レイアウト定数
   const svgW = 360;
-  const svgH = 224;
+  const svgH = 228;
   const padL = 40;
   const padR = 8;
-  const padT = 16;
+  const padT = 18;
   const padB = 28;
   const plotW = svgW - padL - padR;
   const plotH = svgH - padT - padB;
   const colW = plotW / daysInMonth;
   const barW = Math.max(4, Math.min(8, colW * 0.66));
 
-  // Y軸グリッド線（4分割）
-  const yTicks = [0, 0.25, 0.5, 0.75, 1];
-  const gridHtml = yTicks
-    .map((ratio) => {
-      const val = Math.round(yMax * ratio);
+  // Y軸グリッド線（500 または 1000 kcal 刻みの見やすい目盛り）
+  const yStep = yMax <= 3000 ? 500 : 1000;
+  const yValues = [];
+  for (let v = 0; v <= yMax; v += yStep) {
+    yValues.push(v);
+  }
+  if (yValues[yValues.length - 1] !== yMax) {
+    yValues.push(yMax);
+  }
+
+  const gridHtml = yValues
+    .map((val) => {
+      const ratio = val / yMax;
       const y = (padT + plotH * (1 - ratio)).toFixed(1);
       return `
-        <line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="${ratio === 0 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" ${ratio > 0 ? 'stroke-dasharray="3 3"' : ''}/>
+        <line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="${val === 0 ? '#cbd5e1' : '#e2e8f0'}" stroke-width="1" ${val > 0 ? 'stroke-dasharray="3 3"' : ''}/>
         <text x="${padL - 5}" y="${Number(y) + 3}" text-anchor="end" font-size="9" fill="#64748b">${val.toLocaleString()}</text>
       `;
     })
     .join('');
+
+  // 目標カロリー基準線（赤破線＋ラベル）
+  const targetY = (padT + plotH * (1 - Math.min(1, targetKcal / yMax))).toFixed(1);
+  const targetLineHtml = `
+    <line x1="${padL}" y1="${targetY}" x2="${svgW - padR}" y2="${targetY}" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="5 3"/>
+    <text x="${svgW - padR - 2}" y="${Math.max(10, Number(targetY) - 4)}" text-anchor="end" font-size="8.5" font-weight="700" fill="#dc2626">目標 ${targetKcal.toLocaleString()}</text>
+  `;
 
   // 平均カロリーの破線ガイド
   const avgLineHtml = summary.avg_kcal > 0
     ? (() => {
         const avgY = (padT + plotH * (1 - Math.min(1, summary.avg_kcal / yMax))).toFixed(1);
         return `
-          <line x1="${padL}" y1="${avgY}" x2="${svgW - padR}" y2="${avgY}" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <line x1="${padL}" y1="${avgY}" x2="${svgW - padR}" y2="${avgY}" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="3 3"/>
         `;
       })()
     : '';
 
-  // 日別の縦棒
+  // 日別の縦棒（目標超過日はオレンジ色でハイライト）
   const barsHtml = days
     .map((item, idx) => {
       const colX = padL + idx * colW;
       const barX = (colX + (colW - barW) / 2).toFixed(2);
       const hasData = item.total_kcal > 0;
+      const isOver = item.total_kcal > targetKcal;
       const barH = hasData ? Math.max(3, (item.total_kcal / yMax) * plotH) : 2;
       const barY = (padT + plotH - barH).toFixed(2);
       const isSelected = item.day === selectedDay;
       const showLabel = item.day === 1 || item.day % 5 === 0 || (item.day === daysInMonth && daysInMonth - 25 >= 4);
 
+      const classes = [
+        'bar-group',
+        hasData ? '' : 'empty',
+        isOver ? 'over' : '',
+        isSelected ? 'selected' : ''
+      ].filter(Boolean).join(' ');
+
       return `
-        <g class="bar-group ${hasData ? '' : 'empty'} ${isSelected ? 'selected' : ''}"
+        <g class="${classes}"
            data-day="${item.day}"
            role="button"
            tabindex="0"
-           aria-label="${item.day}日 ${item.total_kcal} kcal">
+           aria-label="${item.day}日 ${item.total_kcal} kcal${isOver ? '（目標超過）' : ''}">
           <rect class="bar-highlight-bg" x="${colX.toFixed(2)}" y="${padT}" width="${colW.toFixed(2)}" height="${plotH}" rx="2"/>
           <rect class="bar-rect" x="${barX}" y="${barY}" width="${barW.toFixed(2)}" height="${barH.toFixed(2)}" rx="2"/>
           ${showLabel ? `<text x="${(colX + colW / 2).toFixed(2)}" y="${svgH - 9}" text-anchor="middle" font-size="9" fill="#64748b">${item.day}</text>` : ''}
@@ -583,20 +616,23 @@ export function renderMonthlyChart(container, rawMonthlyData) {
     ? loggedDaysList
         .slice()
         .reverse()
-        .map((item) => `
-          <li>
-            <button type="button" class="monthly-day-btn ${item.day === selectedDay ? 'selected' : ''}" data-day="${item.day}">
-              <div class="monthly-day-left">
-                <span class="monthly-day-date">${escapeHtml(formatDateHeader(item.date))}</span>
-                <span class="monthly-day-pfc">P ${formatDecimal(item.protein_g)}g / F ${formatDecimal(item.fat_g)}g / C ${formatDecimal(item.carbs_g)}g</span>
-              </div>
-              <div class="monthly-day-right">
-                <span class="monthly-day-kcal">${item.total_kcal.toLocaleString()} kcal</span>
-                <span class="monthly-day-meals">${item.meal_count}食</span>
-              </div>
-            </button>
-          </li>
-        `)
+        .map((item) => {
+          const isOver = item.total_kcal > targetKcal;
+          return `
+            <li>
+              <button type="button" class="monthly-day-btn ${item.day === selectedDay ? 'selected' : ''}" data-day="${item.day}">
+                <div class="monthly-day-left">
+                  <span class="monthly-day-date">${escapeHtml(formatDateHeader(item.date))}</span>
+                  <span class="monthly-day-pfc">P ${formatDecimal(item.protein_g)}g / F ${formatDecimal(item.fat_g)}g / C ${formatDecimal(item.carbs_g)}g</span>
+                </div>
+                <div class="monthly-day-right">
+                  <span class="monthly-day-kcal ${isOver ? 'over' : ''}">${item.total_kcal.toLocaleString()} kcal</span>
+                  <span class="monthly-day-meals">${item.meal_count}食${isOver ? ' ・ 超過' : ''}</span>
+                </div>
+              </button>
+            </li>
+          `;
+        })
         .join('')
     : '<li class="empty-state"><p>この月の記録はまだありません。</p></li>';
 
@@ -618,9 +654,11 @@ export function renderMonthlyChart(container, rawMonthlyData) {
 
     <div class="card">
       <div class="chart-card-head">
-        <h3 class="section-title no-margin">日別カロリー推移 (kcal)</h3>
+        <h3 class="section-title no-margin">日別カロリー推移</h3>
         <div class="chart-legend">
-          <span><i class="legend-dot bar"></i>日計</span>
+          <span><i class="legend-dot bar"></i>目標内</span>
+          <span><i class="legend-dot over"></i>超過</span>
+          <span><i class="legend-dot target"></i>目標</span>
           ${summary.avg_kcal > 0 ? '<span><i class="legend-dot avg"></i>平均</span>' : ''}
         </div>
       </div>
@@ -629,13 +667,14 @@ export function renderMonthlyChart(container, rawMonthlyData) {
           ${gridHtml}
           ${barsHtml}
           ${avgLineHtml}
+          ${targetLineHtml}
         </svg>
       </div>
       <p class="chart-tap-hint">棒をタップすると、その日のカロリー・PFC内訳を表示します</p>
     </div>
 
     <div id="chart-selected-day-card" class="card selected-day-card">
-      ${buildSelectedDayDetailHtml(days[selectedDay - 1])}
+      ${buildSelectedDayDetailHtml(days[selectedDay - 1], targetKcal)}
     </div>
 
     <div class="card">
@@ -660,7 +699,7 @@ export function renderMonthlyChart(container, rawMonthlyData) {
 
     const detailCard = container.querySelector('#chart-selected-day-card');
     if (detailCard) {
-      detailCard.innerHTML = buildSelectedDayDetailHtml(target);
+      detailCard.innerHTML = buildSelectedDayDetailHtml(target, targetKcal);
     }
   };
 

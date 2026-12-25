@@ -3,10 +3,11 @@ import {
   isConfigured,
   isValidGasUrl,
   loadSettings,
+  normalizeTargetKcal,
   saveSettings
-} from './storage.js?v=1.1.0';
-import { compressImageFile, formatByteSize } from './image.js?v=1.1.0';
-import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js?v=1.1.0';
+} from './storage.js?v=1.2.0';
+import { compressImageFile, formatByteSize } from './image.js?v=1.2.0';
+import { getMealHistory, getMonthlySummary, pingGas, postAnalyzeAndSave } from './api.js?v=1.2.0';
 import {
   escapeHtml,
   formatYearMonthLabel,
@@ -18,7 +19,7 @@ import {
   setLoading,
   shiftYearMonth,
   showToast
-} from './ui.js?v=1.1.0';
+} from './ui.js?v=1.2.0';
 
 const TAB_LABELS = {
   record: '記録',
@@ -380,7 +381,9 @@ async function loadMonthlyChart(forceReload = false) {
 
   const targetMonth = state.chartMonth;
   if (!forceReload && state.chartCache[targetMonth]) {
-    renderMonthlyChart(container, state.chartCache[targetMonth]);
+    renderMonthlyChart(container, state.chartCache[targetMonth], {
+      targetKcal: state.settings.targetKcal
+    });
     return;
   }
 
@@ -395,7 +398,9 @@ async function loadMonthlyChart(forceReload = false) {
     state.chartCache[targetMonth] = data;
     // 月切替中に古いレスポンスが返った場合は上書きしない
     if (state.chartMonth === targetMonth) {
-      renderMonthlyChart(container, data);
+      renderMonthlyChart(container, data, {
+        targetKcal: state.settings.targetKcal
+      });
     }
   } catch (err) {
     const hint = (err && err.code === 'INVALID_REQUEST')
@@ -434,6 +439,7 @@ function bindSettingsEvents() {
     e.preventDefault();
     const gasUrl = document.getElementById('input-gas-url').value.trim();
     const accessToken = tokenInput.value.trim();
+    const targetKcal = normalizeTargetKcal(document.getElementById('input-target-kcal').value);
 
     if (!isValidGasUrl(gasUrl)) {
       showToast('有効な GAS WebアプリURL（https://...）を入力してください。', 'error');
@@ -444,8 +450,9 @@ function bindSettingsEvents() {
       return;
     }
 
-    state.settings = { gasUrl, accessToken };
+    state.settings = { gasUrl, accessToken, targetKcal };
     saveSettings(state.settings);
+    syncSettingsToForm();
     state.historyLoaded = false;
     state.chartCache = {};
     updateConfigUI();
@@ -455,6 +462,7 @@ function bindSettingsEvents() {
   document.getElementById('btn-test-connection').addEventListener('click', async () => {
     const gasUrl = document.getElementById('input-gas-url').value.trim();
     const accessToken = tokenInput.value.trim();
+    const targetKcal = normalizeTargetKcal(document.getElementById('input-target-kcal').value);
     const box = document.getElementById('connection-test-result');
 
     if (!isValidGasUrl(gasUrl) || !accessToken) {
@@ -467,8 +475,9 @@ function bindSettingsEvents() {
     try {
       const data = await pingGas({ gasUrl, token: accessToken });
       // テスト成功時に未保存であればそのまま保存も反映
-      state.settings = { gasUrl, accessToken };
+      state.settings = { gasUrl, accessToken, targetKcal };
       saveSettings(state.settings);
+      syncSettingsToForm();
       state.historyLoaded = false;
       state.chartCache = {};
       updateConfigUI();
@@ -503,6 +512,7 @@ function bindSettingsEvents() {
 function syncSettingsToForm() {
   document.getElementById('input-gas-url').value = state.settings.gasUrl;
   document.getElementById('input-access-token').value = state.settings.accessToken;
+  document.getElementById('input-target-kcal').value = String(state.settings.targetKcal);
 }
 
 init();
